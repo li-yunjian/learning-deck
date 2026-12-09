@@ -1,0 +1,13 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
+const M=require('../model.js');
+const c={id:'legacy-1',category:'Statistics',question:'Q?',answer:'A\nB'};
+const l=()=>({schemaVersion:1,decks:[{id:'d1',title:'Stats',cards:[{...c}]},{id:'d2',title:'ML',cards:[]}]});
+test('legacy migration preserves stable IDs and card fields',()=>assert.deepEqual(M.fromLegacy([c]).decks[0].cards,[c]));
+test('JSON roundtrip preserves multiple decks',()=>assert.deepEqual(M.parse(M.serialize(l())),l()));
+test('valid empty library and empty decks',()=>{assert.deepEqual(M.parse(M.serialize(M.empty())),M.empty()); assert.equal(M.validate(l()).decks[1].cards.length,0);});
+test('edits preserve card IDs, input is not mutated',()=>{const original=l(),copy=M.validate(original);copy.decks[0].cards[0].answer='Changed';assert.equal(copy.decks[0].cards[0].id,c.id);assert.equal(original.decks[0].cards[0].answer,c.answer);});
+test('reject duplicate card IDs across decks',()=>{const v=l();v.decks[1].cards.push({...c});assert.throws(()=>M.validate(v),/duplicate ID/);});
+test('reject duplicate deck IDs',()=>{const v=l();v.decks[1].id=v.decks[0].id;assert.throws(()=>M.validate(v),/duplicate ID/);});
+test('reject blank text, malformed card and unknown version',()=>{const v=l();v.decks[0].cards[0].question='  ';assert.throws(()=>M.validate(v),/nonempty/);assert.throws(()=>M.fromLegacy([null]),/object/);assert.throws(()=>M.validate({...l(),schemaVersion:99}),/version/);});
+test('reject invalid JSON and oversized input',()=>{assert.throws(()=>M.parse('window.LEARNING_DECK = []'),/Invalid JSON/);assert.throws(()=>M.parse(' '.repeat(5000001)),/under 5 MB/);});
+test('legacy export executes as data only, preserves escaping and order',()=>{const v=l();v.decks[0].cards[0].question='</script>\n"\\\u2028';const ctx={window:{}};vm.runInNewContext(M.legacyScript(v),ctx);assert.deepEqual(JSON.parse(JSON.stringify(ctx.window.LEARNING_DECK)),v.decks[0].cards);});
