@@ -23,10 +23,13 @@ def fixture(page, editor=True, data=None, cards=None):
     vendor=Path(os.environ.get('KATEX_TEST_JS',ROOT/'vendor/katex.min.js'))
     if vendor.is_file(): page.add_script_tag(content=vendor.read_text())
     page.add_script_tag(content=(ROOT/'math.js').read_text())
+    page.add_script_tag(content=(ROOT/'editor/model.js').read_text())
+    page.add_script_tag(content=(ROOT/'sync.js').read_text())
     if editor:
-        page.add_script_tag(content=(dir/'model.js').read_text())
+        page.add_script_tag(content=(dir/'publish.js').read_text())
         page.add_script_tag(content=(dir/'editor.js').read_text())
     else:
+        page.add_script_tag(content=(ROOT/'review-state.js').read_text())
         page.add_script_tag(content=(ROOT/'app.js').read_text())
 
 def library(page):
