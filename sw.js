@@ -1,6 +1,6 @@
 'use strict';
 // Increment this version whenever you deploy changed app files, including deck.js.
-const CACHE = 'learning-deck-v1.1.1-' + self.registration.scope;
+const CACHE = 'learning-deck-v1.1.1-1210-2-' + self.registration.scope;
 const CACHE_PREFIX = 'learning-deck-';
 const ROOT = self.registration.scope;
 const SHELL = ['./','./index.html','./styles.css','./deck.js','./app.js','./math.js','./vendor/katex.min.js','./manifest.webmanifest','./icons/apple-touch-icon.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png'];
@@ -12,7 +12,7 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const names=await caches.keys();
-    await Promise.all(names.filter(n=>n.startsWith(CACHE_PREFIX)&&n.endsWith('-'+ROOT)&&n!==CACHE).map(n=>caches.delete(n)));
+    await Promise.all(names.filter(n=>n.startsWith(CACHE_PREFIX)&&n.endsWith(ROOT)&&n!==CACHE).map(n=>caches.delete(n)));
     await self.clients.claim();
   })());
 });
