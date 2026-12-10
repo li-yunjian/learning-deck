@@ -42,3 +42,19 @@ python3 editor/tests/browser_acceptance.py
 ```
 
 If using an existing Chromium installation, set `CHROMIUM_PATH` to its executable.
+
+## v1.1.1 improvements
+
+The `?` beside Export deck.js explains legacy export. Select cards in the active deck using the checkboxes, then Delete selected and confirm; Clear or changing decks resets selection. No edits are uploaded automatically.
+
+Write inline math as `\(...\)` or `$...$`, and display math as `\[...\]` or `$$...$$`. Prefer explicit backslash delimiters for text containing currency. The editor retains the source, shows a rendered preview, and exports unchanged LaTeX. Both the editor and mobile review use KaTeX's MathML output (native browser math, no CDN or font bundle); invalid expressions fall back to literal text. The existing data schema and review state are unchanged.
+
+The pinned, integrity-checked KaTeX 0.19.1 distribution and MIT license are committed under `vendor/`. To regenerate the dependency from npm if needed (requires Node/npm, tar, and network access), run `node scripts/vendor-katex.cjs`. For acceptance, run:
+
+```sh
+node --test editor/tests/model.test.cjs editor/tests/math.test.cjs
+python3 editor/tests/browser_acceptance.py
+python3 editor/tests/enhancements.py
+```
+
+The service worker precaches `vendor/katex.min.js` and the shared `math.js`; keep the vendor files present. Test actual Safari, then airplane-mode review of a previously loaded formula. The editor continues to run on a separate origin; do not publish personal JSON exports.
