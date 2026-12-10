@@ -62,7 +62,7 @@ JavaScript syntax and manifest validation passed. Node-based tests exercised rev
 
 ## Desktop editor and mathematics (v1.1.1)
 
-Use [the editor instructions](editor/README.md) to author decks locally on your computer. The reviewer supports inline and display LaTeX through a pinned, locally bundled KaTeX renderer using native MathML, with plain-text fallback. The PWA remains a static site: no server-side runtime, account or CDN is needed. When deploying, include `math.js` and `vendor/katex.min.js` and let the updated service worker activate. Do not commit personal JSON or deck exports to this public repository.
+Use [the editor instructions](editor/README.md) to author decks locally on your computer. The reviewer supports inline and display LaTeX through a pinned, locally bundled KaTeX renderer using KaTeX HTML/CSS for visual layout and MathML for accessibility, with plain-text fallback. The PWA remains a static site: no server-side runtime, account or CDN is needed. When deploying, include `math.js`, `vendor/katex.min.js`, `vendor/katex.min.css`, and `vendor/fonts/` and let the updated service worker activate. Do not commit personal JSON or deck exports to this public repository.
 
 
 ## v1.2 — encrypted content synchronization (release candidate)

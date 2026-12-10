@@ -27,7 +27,7 @@
       if('text' in part){element.append(doc.createTextNode(part.text));continue;}
       const span=doc.createElement('span');span.className=part.display?'math-display':'math-inline';
       try{if(!engine||typeof engine.render!=='function')throw new Error('Renderer unavailable');
-        engine.render(part.tex,span,{output:'mathml',displayMode:part.display,throwOnError:true,trust:false,strict:'error',maxExpand:1000,maxSize:20,macros:{}});
+        engine.render(part.tex,span,{output:'htmlAndMathml',displayMode:part.display,throwOnError:true,trust:false,strict:'error',maxExpand:1000,maxSize:20,macros:{}});
       }catch{span.textContent=part.raw;span.classList.add('math-fallback');span.title='Formula could not be rendered';}
       element.append(span);
     }

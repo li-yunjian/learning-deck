@@ -47,7 +47,7 @@ If using an existing Chromium installation, set `CHROMIUM_PATH` to its executabl
 
 The `?` beside Export deck.js explains legacy export. Select cards in the active deck using the checkboxes, then Delete selected and confirm; Clear or changing decks resets selection. No edits are uploaded automatically.
 
-Write inline math as `\(...\)` or `$...$`, and display math as `\[...\]` or `$$...$$`. Prefer explicit backslash delimiters for text containing currency. The editor retains the source, shows a rendered preview, and exports unchanged LaTeX. Both the editor and mobile review use KaTeX's MathML output (native browser math, no CDN or font bundle); invalid expressions fall back to literal text. The existing data schema and review state are unchanged.
+Write inline math as `\(...\)` or `$...$`, and display math as `\[...\]` or `$$...$$`. Prefer explicit backslash delimiters for text containing currency. The editor retains the source, shows a rendered preview, and exports unchanged LaTeX. Both the editor and mobile review use KaTeX's HTML+MathML output (local CSS and WOFF2 fonts; no CDN); invalid expressions fall back to literal text. The existing data schema and review state are unchanged.
 
 The pinned, integrity-checked KaTeX 0.19.1 distribution and MIT license are committed under `vendor/`. To regenerate the dependency from npm if needed (requires Node/npm, tar, and network access), run `node scripts/vendor-katex.cjs`. For acceptance, run:
 
@@ -57,7 +57,7 @@ python3 editor/tests/browser_acceptance.py
 python3 editor/tests/enhancements.py
 ```
 
-The service worker precaches `vendor/katex.min.js` and the shared `math.js`; keep the vendor files present. Test actual Safari, then airplane-mode review of a previously loaded formula. The editor continues to run on a separate origin; do not publish personal JSON exports.
+The service worker precaches `vendor/katex.min.js`, its CSS and all bundled WOFF2 fonts, and the shared `math.js`; keep the vendor files present. Test actual Safari, then airplane-mode review of a previously loaded formula. The editor continues to run on a separate origin; do not publish personal JSON exports.
 
 
 ## v1.2 publishing
@@ -65,3 +65,7 @@ The service worker precaches `vendor/katex.min.js` and the shared `math.js`; kee
 Use the same localhost origin as your existing editor draft, or export/import JSON first. Publish changes opens a local credential dialog and encrypts the entire library before writing only `library.sync.json` to GitHub. Read the [root sync instructions](../README.md#v12--encrypted-content-synchronization-release-candidate) for setup, security and limitations. The library passphrase is separate from the GitHub token; keep both in a password manager and never enter them into chat. No credentials are saved by the editor. The plaintext JSON export remains a local backup, not a publishing format.
 
 Release acceptance: verify a first publish with test-only decks, connect the iPhone once, edit/add/delete/reorder cards and publish again, verify automatic refresh after Pages deploys, check retained progress and deck grouping, reopen offline, verify wrong passphrase and invalid/missing content preserve the previous library, and verify a failed publish does not overwrite the remote file. Test GitHub conflict handling with the included mocked tests rather than intentionally corrupting a personal library. Use a fresh test passphrase, not an actual personal secret.
+
+### Accent rendering regression
+
+Run `node --test editor/tests/math-rendering.test.cjs`. On iPhone, check `\overline{X}`, `\bar{X}`, `\hat{\theta}`, `\vec{x}`, `\overbrace{a+b}^{n}`, and `\sqrt{x}` in inline and display math, then repeat after reopening offline. KaTeX HTML is the visible presentation; MathML remains available to assistive technology. The Node test verifies generated markup and the offline asset inventory, not actual Safari layout.
