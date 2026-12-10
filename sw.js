@@ -1,6 +1,6 @@
 'use strict';
 // Increment this version whenever you deploy changed app files, including deck.js.
-const CACHE = 'learning-deck-v1-' + self.registration.scope;
+const CACHE = 'learning-deck-v1-1210-1' + self.registration.scope;
 const CACHE_PREFIX = 'learning-deck-';
 const ROOT = self.registration.scope;
 const SHELL = ['./','./index.html','./styles.css','./deck.js','./app.js','./manifest.webmanifest','./icons/apple-touch-icon.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png'];
