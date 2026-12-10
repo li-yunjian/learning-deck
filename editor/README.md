@@ -58,3 +58,10 @@ python3 editor/tests/enhancements.py
 ```
 
 The service worker precaches `vendor/katex.min.js` and the shared `math.js`; keep the vendor files present. Test actual Safari, then airplane-mode review of a previously loaded formula. The editor continues to run on a separate origin; do not publish personal JSON exports.
+
+
+## v1.2 publishing
+
+Use the same localhost origin as your existing editor draft, or export/import JSON first. Publish changes opens a local credential dialog and encrypts the entire library before writing only `library.sync.json` to GitHub. Read the [root sync instructions](../README.md#v12--encrypted-content-synchronization-release-candidate) for setup, security and limitations. The library passphrase is separate from the GitHub token; keep both in a password manager and never enter them into chat. No credentials are saved by the editor. The plaintext JSON export remains a local backup, not a publishing format.
+
+Release acceptance: verify a first publish with test-only decks, connect the iPhone once, edit/add/delete/reorder cards and publish again, verify automatic refresh after Pages deploys, check retained progress and deck grouping, reopen offline, verify wrong passphrase and invalid/missing content preserve the previous library, and verify a failed publish does not overwrite the remote file. Test GitHub conflict handling with the included mocked tests rather than intentionally corrupting a personal library. Use a fresh test passphrase, not an actual personal secret.

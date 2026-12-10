@@ -17,6 +17,9 @@
   <script src="deck.js" defer></script>
   <script src="vendor/katex.min.js" defer></script>
   <script src="math.js" defer></script>
+  <script src="editor/model.js" defer></script>
+  <script src="sync.js" defer></script>
+  <script src="review-state.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -24,6 +27,12 @@
     <header class="header">
       <div class="header-line"><h1>Learning Deck</h1><span id="counter" aria-label="Card position"></span></div>
       <div id="progress" class="progress" role="progressbar" aria-label="Cards completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-fill"></div></div>
+      <details id="library-menu" class="library-menu"><summary id="library-title">Decks &amp; sync</summary><div class="library-panel">
+        <label for="deck-picker">Review deck</label><select id="deck-picker"></select>
+        <p id="sync-status" class="hint" role="status">Connect a library published from your desktop.</p>
+        <form id="unlock-form" autocomplete="off"><label for="sync-passphrase">Library passphrase</label><input id="sync-passphrase" type="password" minlength="16" maxlength="1024" autocomplete="off" required><p class="hint">This device remembers an encryption key so you can review offline. Use only on a trusted device.</p><button id="sync-unlock" type="submit">Connect library</button></form>
+        <button id="sync-refresh" type="button">Check for updates</button><button id="forget-sync" type="button" hidden>Forget synced library</button>
+      </div></details>
     </header>
     <section class="stage" aria-label="Current flashcard">
       <div class="stack" id="stack" data-depth="2">

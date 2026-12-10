@@ -121,5 +121,21 @@
   function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   $('export').onclick=()=>{download('learning-deck.json',M.serialize(library),'application/json');status('JSON backup exported. No content was published.');};
   $('legacy').onclick=()=>{if(confirm('Legacy export flattens deck grouping. Replacing the live deck.js manually can reset v1.0 review progress; publishing to GitHub Pages makes content public. Export a local copy only?')){download('deck.js',M.legacyScript(library),'text/javascript');status('Legacy file exported locally. Nothing was published.');}};
+  const localPublisher=window.isSecureContext&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  let publishing=false;
+  const clearCredentials=()=>{for(const id of ['publish-token','publish-pass','publish-repeat'])$(id).value='';};
+  $('publish').onclick=()=>{if(!localPublisher){status('Run the editor on localhost to publish securely.');return;}clearCredentials();$('publish-error').textContent='';$('publish-dialog').showModal();};
+  $('publish-cancel').onclick=()=>{if(!publishing)$('publish-dialog').close();};
+  $('publish-dialog').addEventListener('cancel',e=>{if(publishing)e.preventDefault();});
+  $('publish-dialog').addEventListener('close',clearCredentials);
+  $('publish-form').addEventListener('submit',async e=>{
+    e.preventDefault();if(publishing||!localPublisher)return;
+    const token=$('publish-token').value,pass=$('publish-pass').value,repeat=$('publish-repeat').value;
+    clearCredentials();if(pass!==repeat){$('publish-error').textContent='Passphrases do not match. Re-enter your credentials.';return;}
+    publishing=true;$('publish-submit').disabled=$('publish-cancel').disabled=true;$('publish-error').textContent='Encrypting and publishing…';
+    try{const result=await window.DeckPublisher.publish(library,pass,token,window.LibrarySync,M);$('publish-dialog').close();status('Encrypted revision '+result.revision+' committed. Check GitHub Pages deployment before syncing the iPhone.');}
+    catch(err){$('publish-error').textContent=(err.message||'Publish failed.')+' Re-enter credentials to retry.';}
+    finally{publishing=false;$('publish-submit').disabled=$('publish-cancel').disabled=false;}
+  });
   render();
 })();

@@ -63,3 +63,30 @@ JavaScript syntax and manifest validation passed. Node-based tests exercised rev
 ## Desktop editor and mathematics (v1.1.1)
 
 Use [the editor instructions](editor/README.md) to author decks locally on your computer. The reviewer supports inline and display LaTeX through a pinned, locally bundled KaTeX renderer using native MathML, with plain-text fallback. The PWA remains a static site: no server-side runtime, account or CDN is needed. When deploying, include `math.js` and `vendor/katex.min.js` and let the updated service worker activate. Do not commit personal JSON or deck exports to this public repository.
+
+
+## v1.2 — encrypted content synchronization (release candidate)
+
+The desktop editor publishes a versioned multi-deck library to `library.sync.json` on the existing GitHub Pages site. **The sync file is public ciphertext, not a private GitHub file.** It is encrypted locally using Web Crypto (AES-256-GCM, random 96-bit IV per publish; PBKDF2-SHA256, 600,000 iterations, random 128-bit salt per library). Choose a strong unique passphrase, preferably six randomly selected words. Losing it means losing access to the encrypted file; maintain a trusted local backup. Existing plaintext `deck.js` and past Git history remain public. Publishing ciphertext does not retroactively protect those files. Anyone with the ciphertext can attempt offline password guessing. The file's size and commit timing are public. Anyone with access to the unlocked device, or malicious code running on the app origin, can access the unlocked library.
+
+### Desktop publishing (one-time setup)
+
+1. Merge and deploy the v1.2 release after acceptance. Update your local Git checkout without discarding local changes. Start the desktop editor from the same local origin you previously used, e.g. `python3 -m http.server 8081 --bind 127.0.0.1`; open `http://localhost:8081/editor/`. If moving to another port, export/import a JSON backup first (browser drafts are origin-specific).
+2. Create a fine-grained personal access token in GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens. Restrict it to your learning-deck repository and grant Contents read/write, with a short expiration. Repository rules must allow content commits to the Pages source branch. The editor accepts credentials only on localhost and targets the fixed repository and main branch; do not enter credentials in chat, a hosted editor or an untrusted checkout.
+3. Click Publish changes, enter the token and the same library passphrase twice, and choose Encrypt & publish. The entire validated desktop library is encrypted before upload. Only the encrypted file is written; existing deck.js, service worker and app code remain unchanged. A GitHub SHA guard rejects concurrent conflicting edits. The same passphrase is required for subsequent publications. Credentials are not persisted by app code. Keep your token and passphrase in a password manager; revoke the token if compromised.
+4. Check the GitHub Pages deployment after each publication. A successful commit does not guarantee immediate Pages delivery.
+
+### Connect the iPhone
+
+1. Open the deployed v1.2 app online, after the updated app service worker activates. Open Decks & sync, enter the same library passphrase, then Connect library.
+2. The app stores a nonextractable CryptoKey and encrypted library in IndexedDB on that device for automatic refresh and offline access. It does not store the passphrase. This is a trusted-device convenience, not protection from other people using an unlocked device. Use Forget synced library to remove the remembered key and ciphertext on this device; it does not delete GitHub history, desktop drafts, or the local review progress metadata. No GitHub token is needed on the phone.
+3. Select a deck in the collapsed library menu. The app checks for newer revisions on open, when visible again (throttled), when returning online, or when explicitly checking for updates. Invalid, missing, older or undecryptable responses do not replace the last valid library. GitHub Pages propagation may delay refresh. No cache bump is needed for routine encrypted library updates; app releases still need a new cache version.
+4. Verify the selected deck and review progress, then reopen in Airplane Mode. Browser or iOS data clearing can remove the local library/key and progress; reconnect using the passphrase when online.
+
+Review state is local per device. The v1.1.1 index-based state is migrated only if its old deck hash matches the existing legacy deck. The new state uses stable card IDs across deck updates; completion survives edits to existing IDs, but a changed current question/answer resets its reveal state. Deleted cards are excluded, new cards remain available, and restarting one deck does not reset another. Content synchronization is not cross-device review-history synchronization. A deliberately regenerated card ID is treated as a new card.
+
+### Limits and testing
+
+The serialized encrypted payload is limited to 600,000 UTF-8 bytes (roughly 600 KB), to stay within GitHub Contents API response constraints. The design is single-author; publishing replaces the full library, not a multi-author merge. A forgotten passphrase is not recoverable by the app, and key rotation is not built into this release. A deliberately deleted/recreated encrypted file requires forgetting and reconnecting on the phone; never delete the file without a verified local backup. Do not commit a plaintext exported JSON or legacy deck containing private study material.
+
+Run `node --test editor/tests/model.test.cjs editor/tests/math.test.cjs editor/tests/sync.test.cjs`. The publisher unit tests mock GitHub, not a live deployment. Before release, exercise the actual desktop editor, GitHub token permissions/Pages propagation and iPhone online/offline sync with disposable test cards. See editor/README.md.
