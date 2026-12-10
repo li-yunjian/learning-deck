@@ -5,6 +5,8 @@
   const status = message => { $('status').textContent = message; };
   let library = M.empty(), selected = null, edit = null;
   let storageBlocked = false;
+  const selection = new Set();
+  const showMath = (el,value) => window.LearningMath ? window.LearningMath.render(el,value) : (el.textContent=value);
   try {
     const saved = localStorage.getItem(KEY);
     if (saved !== null) library = M.parse(saved);
@@ -17,7 +19,8 @@
   const button = (label, action, cls) => { const b=node('button',label,cls); b.type='button'; b.addEventListener('click', action); return b; };
   function commit(next, nextSelected, message) {
     const clean = M.validate(next);
-    library = clean; selected = nextSelected ?? clean.decks[0]?.id ?? null;
+    library = clean; const previous = selected; selected = nextSelected ?? clean.decks[0]?.id ?? null;
+    if(previous!==selected) selection.clear();
     if (storageBlocked) status(message + ' Not saved to browser; export JSON.');
     else try { localStorage.setItem(KEY, M.serialize(clean)); status(message + ' Saved locally.'); }
     catch { status(message + ' Browser storage unavailable; export JSON before closing.'); }
@@ -29,27 +32,44 @@
     const used = new Set(library.decks.flatMap(d => [d.id,...d.cards.map(c=>c.id)]));
     let id; do { id=prefix+'-'+crypto.randomUUID(); } while(used.has(id)); return id;
   }
+  function refreshSelection(){
+    const d=active(), total=d?.cards.length??0;
+    const ids=new Set(d?.cards.map(c=>c.id)??[]);
+    for(const id of selection)if(!ids.has(id))selection.delete(id);
+    $('bulk').hidden=!total; $('selection-count').textContent=selection.size+' selected';
+    $('select-all').checked=total>0&&selection.size===total;
+    $('select-all').indeterminate=selection.size>0&&selection.size<total;
+    $('clear-selection').disabled=$('delete-selected').disabled=selection.size===0;
+    for(const row of $('cards').querySelectorAll('.card-row')){
+      const checked=selection.has(row.dataset.cardId);row.classList.toggle('is-selected',checked);row.querySelector('input[type=checkbox]').checked=checked;
+    }
+  }
+  function preview(){showMath($('preview-question'),$('question').value);showMath($('preview-answer'),$('answer').value);}
   function render() {
     $('decks').replaceChildren();
     for(const d of library.decks) {
-      const b=button('',()=>{selected=d.id;render();},'deck-button');
+      const b=button('',()=>{if(selected!==d.id) selection.clear();selected=d.id;render();},'deck-button');
       b.setAttribute('aria-current',String(d.id===selected));
       b.append(node('span',d.title),node('span',String(d.cards.length))); $('decks').append(b);
     }
     const d=active(); $('workspace').hidden=!d; $('empty').hidden=!!d;
-    if(!d) return;
+    if(!d){selection.clear();return;}
     $('deck-name').textContent=d.title; $('card-count').textContent=d.cards.length + (d.cards.length===1?' card':' cards');
     $('cards').replaceChildren();
     if(!d.cards.length) $('cards').append(node('p','No cards yet. Add your first question.','muted'));
     for(const c of d.cards) {
       const row=node('article',undefined,'card-row'), summary=node('div'), actions=node('div',undefined,'toolbar');
       if(c.category) summary.append(node('p',c.category,'category'));
-      summary.append(node('p',c.question,'question'),node('p',c.answer,'answer'));
+      const question=node('p',undefined,'question'),answer=node('p',undefined,'answer');
+      showMath(question,c.question);showMath(answer,c.answer);summary.append(question,answer);
+      const check=node('input');check.type='checkbox';check.setAttribute('aria-label','Select card: '+c.question);row.dataset.cardId=c.id;
+      check.addEventListener('change',()=>{if(check.checked)selection.add(c.id);else selection.delete(c.id);refreshSelection();});
       actions.append(button('Edit',()=>open('card',c),'secondary'),button('Delete',()=>{
         if(confirm('Delete this card? This cannot be undone except from a backup.')) mutate(next=>{ const deck=next.decks.find(x=>x.id===d.id); deck.cards=deck.cards.filter(x=>x.id!==c.id); },'Card deleted.');
       },'danger'));
-      row.append(summary,actions); $('cards').append(row);
+      row.append(check,summary,actions); $('cards').append(row);
     }
+    refreshSelection();
   }
   function open(type,item) {
     edit={type,id:item?.id??null,deckId:selected}; const isDeck=type==='deck';
@@ -58,7 +78,7 @@
     $('title').required=isDeck; $('question').required=!isDeck; $('answer').required=!isDeck;
     $('title').value=isDeck?(item?.title??''):''; $('category').value=isDeck?'':(item?.category??'');
     $('question').value=isDeck?'':(item?.question??''); $('answer').value=isDeck?'':(item?.answer??'');
-    $('form-error').textContent=''; $('dialog').showModal(); $(isDeck?'title':'question').focus();
+    $('form-error').textContent=''; preview(); $('dialog').showModal(); $(isDeck?'title':'question').focus();
   }
   $('edit-form').addEventListener('submit',e=>{
     e.preventDefault(); if(!edit) return;
@@ -73,6 +93,15 @@
       $('dialog').close(); edit=null;
     } catch(err) { $('form-error').textContent=err.message; }
   });
+  $('question').addEventListener('input',preview);$('answer').addEventListener('input',preview);
+  $('select-all').addEventListener('change',()=>{selection.clear();if($('select-all').checked)for(const c of active()?.cards??[])selection.add(c.id);refreshSelection();});
+  $('clear-selection').onclick=()=>{selection.clear();refreshSelection();};
+  $('delete-selected').onclick=()=>{const d=active(), ids=new Set(selection);if(!d||!ids.size)return;
+    if(!confirm(`Delete ${ids.size} selected card(s) from this deck? This cannot be undone except from a backup.`))return;
+    mutate(next=>{const deck=next.decks.find(x=>x.id===d.id);deck.cards=deck.cards.filter(c=>!ids.has(c.id));},`${ids.size} card(s) deleted.`);
+  };
+  document.addEventListener('click',e=>{const help=$('legacy-help');if(help.open&&!help.contains(e.target))help.open=false;});
+  document.addEventListener('keydown',e=>{const help=$('legacy-help');if(e.key==='Escape'&&help.open){help.open=false;help.querySelector('summary').focus();}});
   $('cancel').addEventListener('click',()=>{$('dialog').close();edit=null;});
   $('dialog').addEventListener('close',()=>{edit=null;});
   $('add-deck').onclick=$('first-deck').onclick=()=>open('deck');
@@ -86,7 +115,7 @@
       const next=M.parse(await file.text());
       if(!confirm(`Replace the current library with ${next.decks.length} deck(s)? Export a backup first if needed.`)) return;
       // Import is an explicit user choice and may replace corrupt/unreadable local storage.
-      storageBlocked=false; commit(next,next.decks[0]?.id??null,'Library imported.');
+      storageBlocked=false; selection.clear(); commit(next,next.decks[0]?.id??null,'Library imported.');
     } catch(err) { status('Import failed; library unchanged. '+err.message); }
   });
   function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}

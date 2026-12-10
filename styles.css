@@ -50,3 +50,7 @@ button:disabled { opacity:.6; cursor:default; }
 @keyframes appear { from { opacity:.75; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
 @media(max-height:520px) and (orientation:landscape) { .stage { padding-top:28px; padding-bottom:24px; } .card { min-height:220px; } .controls { margin-bottom:0; } }
 @media(prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none!important; transition:none!important; } }
+
+/* MathML uses native browser fonts; wide formulas scroll inside the card. */
+.math-display{display:block;max-width:100%;overflow-x:auto;padding-block:.15em}.math-inline{white-space:normal}.math-fallback{font-family:monospace;overflow-wrap:anywhere}.card-content{min-width:0;max-width:100%}
+.math-inline{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}

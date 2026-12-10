@@ -42,7 +42,7 @@ Edit `deck.js`. Each entry is a plain JavaScript object:
 { id: 'unique-card-id', category: 'Statistics', question: 'What is a p-value?', answer: 'Under the null hypothesis, it is the probability of obtaining a test statistic at least as extreme as the observed one, as defined by the test.' }
 ```
 
-Add, remove or reorder objects inside the array. Escape quotation marks as needed and use `\n` for line breaks. Changes to deck content reset saved progress to the first card by design. Questions are plain text; there is no Markdown rendering or built-in editor in this version.
+Add, remove or reorder objects inside the array. Escape quotation marks as needed and use `\n` for line breaks. Changes to deck content reset saved progress to the first card by design. Questions are plain text; there is no general Markdown rendering; v1.1.1 adds math rendering and a separate desktop editor (see below).
 
 Whenever publishing any changed app files (including deck.js), increment the cache version in `sw.js`, e.g. `learning-deck-v1-` to `learning-deck-v2-`. A newly installed worker activates once older app instances close; close the Home Screen app and other browser tabs of the same site, then reopen. The first visit after redeployment may still show the old version until the service worker updates and activates. No backend or API is required.
 
@@ -58,4 +58,8 @@ Whenever publishing any changed app files (including deck.js), increment the cac
 
 ## Validation and limitations
 
-JavaScript syntax and manifest validation passed. Node-based tests exercised review state, progress persistence, completion/restart, and keyboard handlers. Simulated worker tests checked all precache assets and offline responses. Actual browser testing was blocked by the environment's browser policy; real iPhone Safari installation, layout and offline operation remain to be verified after deployment. The app is not yet hosted. This initial version uses sequential review, not spaced repetition, and has no cloud sync or in-app deck editing.
+JavaScript syntax and manifest validation passed. Node-based tests exercised review state, progress persistence, completion/restart, and keyboard handlers. Simulated worker tests checked all precache assets and offline responses. Actual browser testing was blocked by the environment's browser policy; real iPhone Safari installation, layout and offline operation remain to be verified after deployment. The original version was subsequently deployed and confirmed working by the user. Review remains sequential, not spaced repetition; cloud sync is not implemented.
+
+## Desktop editor and mathematics (v1.1.1)
+
+Use [the editor instructions](editor/README.md) to author decks locally on your computer. The reviewer supports inline and display LaTeX through a pinned, locally bundled KaTeX renderer using native MathML, with plain-text fallback. The PWA remains a static site: no server-side runtime, account or CDN is needed. When deploying, include `math.js` and `vendor/katex.min.js` and let the updated service worker activate. Do not commit personal JSON or deck exports to this public repository.

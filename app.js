@@ -3,6 +3,7 @@
   const raw = Array.isArray(window.LEARNING_DECK) ? window.LEARNING_DECK : [];
   const deck = raw.filter(c => c && typeof c.question === 'string' && c.question.trim() && typeof c.answer === 'string' && c.answer.trim());
   const $ = id => document.getElementById(id);
+  const showMath=(el,value)=>window.LearningMath?window.LearningMath.render(el,value):(el.textContent=value);
   const ui = Object.fromEntries(['counter','progress','progress-fill','stack','card','side','question','content','category','action','hint','status'].map(id => [id,$(id)]));
   // Invalidate saved progress if the deck content changes.
   const hash = str => { let h = 2166136261; for(let n=0;n<str.length;n++) h=Math.imul(h^str.charCodeAt(n),16777619); return (h>>>0).toString(16); };
@@ -40,8 +41,8 @@
       ui.action.textContent='Restart deck'; ui.hint.textContent='Review again whenever you are ready.';
     } else {
       ui.side.textContent=state.revealed?'Answer':'Question';
-      ui.content.textContent=state.revealed?current.answer:current.question;
-      if(state.revealed) ui.question.textContent=current.question;
+      showMath(ui.content,state.revealed?current.answer:current.question);
+      if(state.revealed) showMath(ui.question,current.question);
       ui.category.textContent=typeof current.category==='string'?current.category:'';
       ui.action.textContent=state.revealed?(state.index===total-1?'Finish review':'Next card'):'Reveal answer';
       ui.hint.textContent=state.revealed?'Check your recall before continuing.':'Think of your answer before revealing.';
