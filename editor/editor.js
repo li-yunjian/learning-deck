@@ -4,12 +4,14 @@
   const $ = id => document.getElementById(id);
   const status = message => { $('status').textContent = message; };
   let library = M.empty(), selected = null, edit = null;
-  let storageBlocked = false;
+  let storageBlocked = false, base = null, dirty = true, savedRaw = null, cloud = undefined, cloudRevision = null;
+  const P=window.DeckPublisher,S=window.LibrarySync;
   const selection = new Set();
   const showMath = (el,value) => window.LearningMath ? window.LearningMath.render(el,value) : (el.textContent=value);
   try {
     const saved = localStorage.getItem(KEY);
-    if (saved !== null) library = M.parse(saved);
+    savedRaw=saved;
+    if (saved !== null) {library=M.parse(saved);const meta=JSON.parse(saved).syncBase;if(P.validBase(meta)){base={sha:meta.sha,revision:meta.revision};dirty=meta.dirty!==false;}}
     else if (Array.isArray(window.LEARNING_DECK)) library = M.fromLegacy(window.LEARNING_DECK);
     status(saved !== null ? 'Local draft restored.' : 'Ready. Export JSON to create a backup.');
   } catch (err) { storageBlocked = true; status('Could not restore local draft: ' + err.message + ' Import a backup or export before leaving. Existing saved data will not be overwritten.'); }
@@ -17,14 +19,24 @@
   const active = () => library.decks.find(d => d.id === selected);
   const node = (tag, text, className) => { const el=document.createElement(tag); if(text !== undefined) el.textContent=text; if(className) el.className=className; return el; };
   const button = (label, action, cls) => { const b=node('button',label,cls); b.type='button'; b.addEventListener('click', action); return b; };
+  function persist(message) {
+    if(storageBlocked){status(message+' Not saved to browser; export JSON.');return false;}
+    try{
+      if(localStorage.getItem(KEY)!==savedRaw){status('Another tab changed the saved draft. Export this draft and reload before continuing.');storageBlocked=true;return false;}
+      const raw=JSON.stringify({...M.validate(library),syncBase:base?{...base,dirty}:null});
+      localStorage.setItem(KEY,raw);savedRaw=raw;status(message+' Saved locally.');return true;
+    }catch{storageBlocked=true;status(message+' Browser storage unavailable; export JSON before closing.');return false;}
+  }
+  function revisionStatus(){
+    $('local-revision').textContent=base?'Local base: revision '+base.revision+(dirty?' · Unpublished changes':' · No unpublished changes'):'Local base: not verified · Retrieve any existing cloud library first';
+    $('cloud-revision').textContent=cloud===undefined?'Cloud: not checked':cloud===null?'Cloud: no library found':cloudRevision!==null?'Cloud: revision '+cloudRevision:base&&cloud.sha===base.sha?'Cloud: revision '+base.revision:'Cloud: different copy · Retrieve to see revision';
+    if(base&&cloud&&cloud.sha!==base.sha)$('cloud-revision').textContent+=' · Draft is out of date; publishing blocked';
+  }
   function commit(next, nextSelected, message) {
     const clean = M.validate(next);
     library = clean; const previous = selected; selected = nextSelected ?? clean.decks[0]?.id ?? null;
     if(previous!==selected) selection.clear();
-    if (storageBlocked) status(message + ' Not saved to browser; export JSON.');
-    else try { localStorage.setItem(KEY, M.serialize(clean)); status(message + ' Saved locally.'); }
-    catch { status(message + ' Browser storage unavailable; export JSON before closing.'); }
-    render();
+    dirty=true;persist(message);revisionStatus();render();
   }
   function mutate(fn, message, nextSelected=selected) { const next=M.validate(library); fn(next); commit(next,nextSelected,message); }
   function freshId(prefix) {
@@ -113,29 +125,67 @@
     try {
       if(file.size>5_000_000) throw new Error('File must be under 5 MB.');
       const next=M.parse(await file.text());
-      if(!confirm(`Replace the current library with ${next.decks.length} deck(s)? Export a backup first if needed.`)) return;
-      // Import is an explicit user choice and may replace corrupt/unreadable local storage.
-      storageBlocked=false; selection.clear(); commit(next,next.decks[0]?.id??null,'Library imported.');
+      if(localStorage.getItem(KEY)!==savedRaw)throw Error('Another tab changed the draft. Reload before importing.');
+      const replaceNotice=base?' The imported library will be based on verified cloud revision '+base.revision+'; publishing would intentionally replace the entire cloud library, including deletions.':' This draft has no verified cloud base. Restore the cloud before publishing unless this import exactly matches it.';
+      if(!confirm('Replace the current local library with '+next.decks.length+' deck(s)? Export a backup first if needed.'+replaceNotice))return;
+      storageBlocked=false;dirty=true;selection.clear();commit(next,next.decks[0]?.id??null,'Library imported.');
     } catch(err) { status('Import failed; library unchanged. '+err.message); }
   });
   function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   $('export').onclick=()=>{download('learning-deck.json',M.serialize(library),'application/json');status('JSON backup exported. No content was published.');};
   $('legacy').onclick=()=>{if(confirm('Legacy export flattens deck grouping. Replacing the live deck.js manually can reset v1.0 review progress; publishing to GitHub Pages makes content public. Export a local copy only?')){download('deck.js',M.legacyScript(library),'text/javascript');status('Legacy file exported locally. Nothing was published.');}};
   const localPublisher=window.isSecureContext&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-  let publishing=false;
+  let publishing=false,pulling=false,checking=false;
+  const stillCurrent=()=>{try{return !storageBlocked&&localStorage.getItem(KEY)===savedRaw;}catch{return false;}};
   const clearCredentials=()=>{for(const id of ['publish-token','publish-pass','publish-repeat'])$(id).value='';};
-  $('publish').onclick=()=>{if(!localPublisher){status('Run the editor on localhost to publish securely.');return;}clearCredentials();$('publish-error').textContent='';$('publish-dialog').showModal();};
+  $('publish').onclick=()=>{if(!localPublisher||pulling||publishing)return;if(!stillCurrent()){status('Draft storage changed or is unavailable. Export a backup and reload before publishing.');return;}clearCredentials();$('publish-error').textContent='';$('publish-dialog').showModal();};
+  $('cloud-check').onclick=()=>void checkCloud();
+  async function checkCloud(){
+    if(!localPublisher||checking||pulling||publishing)return;
+    checking=true;$('cloud-check').disabled=true;
+    try{const next=await P.inspect();if(pulling||publishing)return;if(next?.sha!==cloud?.sha)cloudRevision=null;cloud=next;revisionStatus();}
+    catch(err){if(!pulling&&!publishing)$('cloud-revision').textContent='Cloud: check failed · '+err.message;}
+    finally{checking=false;$('cloud-check').disabled=false;}
+  }
+  $('cloud-pull').onclick=()=>{if(!localPublisher||pulling||publishing)return;$('pull-pass').value='';$('pull-error').textContent='';$('pull-dialog').showModal();};
+  $('pull-cancel').onclick=()=>{if(!pulling)$('pull-dialog').close();};
+  $('pull-dialog').addEventListener('cancel',e=>{if(pulling)e.preventDefault();});
+  $('pull-dialog').addEventListener('close',()=>{$('pull-pass').value='';});
+  $('pull-form').addEventListener('submit',async e=>{
+    e.preventDefault();if(pulling||publishing||!localPublisher)return;
+    const pass=$('pull-pass').value;$('pull-pass').value='';
+    pulling=true;$('pull-submit').disabled=$('pull-cancel').disabled=true;$('pull-error').textContent='Retrieving and decrypting…';
+    try{
+      const result=await P.pull(pass,S,M);cloud={sha:result.base.sha};cloudRevision=result.base.revision;revisionStatus();
+      if(localStorage.getItem(KEY)!==savedRaw)throw Error('Another tab changed the draft. Export a backup and reload before restoring.');
+      const differs=M.serialize(library)!==M.serialize(result.library);
+      if(differs&&!confirm('Restore cloud revision '+result.base.revision+'? This replaces this browser’s draft. Cancel to export a JSON backup first.')){$('pull-error').textContent='Restore cancelled. Local draft unchanged.';return;}
+      const next=M.validate(result.library),previous={library,base,dirty,selected};
+      storageBlocked=false;library=next;base=result.base;dirty=false;selected=next.decks.some(d=>d.id===selected)?selected:next.decks[0]?.id??null;
+      if(!persist('Cloud revision '+base.revision+' restored.')){({library,base,dirty,selected}=previous);throw Error('Could not save restored library. Original draft retained in memory; export a backup.');}
+      selection.clear();render();revisionStatus();$('pull-dialog').close();
+    }catch(err){$('pull-error').textContent=(err.message||'Restore failed.')+' Re-enter your passphrase to retry.';}
+    finally{pulling=false;$('pull-submit').disabled=$('pull-cancel').disabled=false;}
+  });
+  // A hosted editor never accepts credentials. Existing drafts can still be exported.
+  if(!localPublisher){for(const id of ['publish','cloud-pull','cloud-check'])$(id).disabled=true;$('editor-location').textContent='Hosted editor: separate local draft only. Export a backup if needed, then use the local editor at http://localhost:8083/editor/. Do not enter credentials here.';}
+  else if(location.origin!=='http://localhost:8083')$('editor-location').textContent='Temporary local origin. Use http://localhost:8083/editor/ for everyday authoring; drafts are separate on every host and port.';
   $('publish-cancel').onclick=()=>{if(!publishing)$('publish-dialog').close();};
   $('publish-dialog').addEventListener('cancel',e=>{if(publishing)e.preventDefault();});
   $('publish-dialog').addEventListener('close',clearCredentials);
   $('publish-form').addEventListener('submit',async e=>{
-    e.preventDefault();if(publishing||!localPublisher)return;
+    e.preventDefault();if(publishing||pulling||!localPublisher)return;if(!stillCurrent()){$('publish-error').textContent='Draft storage changed or is unavailable. Export and reload before publishing.';return;}
     const token=$('publish-token').value,pass=$('publish-pass').value,repeat=$('publish-repeat').value;
     clearCredentials();if(pass!==repeat){$('publish-error').textContent='Passphrases do not match. Re-enter your credentials.';return;}
     publishing=true;$('publish-submit').disabled=$('publish-cancel').disabled=true;$('publish-error').textContent='Encrypting and publishing…';
-    try{const result=await window.DeckPublisher.publish(library,pass,token,window.LibrarySync,M);$('publish-dialog').close();status('Encrypted revision '+result.revision+' committed. Check GitHub Pages deployment before syncing the iPhone.');}
-    catch(err){$('publish-error').textContent=(err.message||'Publish failed.')+' Re-enter credentials to retry.';}
+    try{
+      const snapshot=M.validate(library),result=await P.publish(snapshot,pass,token,S,M,fetch,base);
+      base=result.sha?{sha:result.sha,revision:result.revision}:null;dirty=M.serialize(library)!==M.serialize(snapshot)||!base;cloud=result.sha?{sha:result.sha}:undefined;cloudRevision=result.sha?result.revision:null;
+      const message=result.unchanged?'Cloud already matches this draft; verified revision '+result.revision+'.':'Encrypted revision '+result.revision+' committed. Check GitHub Pages deployment before syncing the iPhone.';
+      persist(message+(base?'':' Retrieve the cloud again to verify the new base.'));revisionStatus();$('publish-dialog').close();
+    }
+    catch(err){$('publish-error').textContent=(err.message||'Publish failed.')+' Local draft retained.';cloud=undefined;cloudRevision=null;revisionStatus();}
     finally{publishing=false;$('publish-submit').disabled=$('publish-cancel').disabled=false;}
   });
-  render();
+  render();revisionStatus();if(localPublisher)void checkCloud();
 })();

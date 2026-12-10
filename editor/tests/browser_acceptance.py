@@ -33,7 +33,9 @@ def fixture(page, editor=True, data=None, cards=None):
         page.add_script_tag(content=(ROOT/'app.js').read_text())
 
 def library(page):
-    return json.loads(page.evaluate('(key)=>localStorage.getItem(key)',KEY))
+    value = json.loads(page.evaluate('(key)=>localStorage.getItem(key)',KEY))
+    value.pop('syncBase', None)
+    return value
 
 def click(page, selector): page.locator(selector).click()
 def fill(page, selector, value): page.locator(selector).fill(value)
