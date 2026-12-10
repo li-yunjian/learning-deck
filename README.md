@@ -90,3 +90,29 @@ Review state is local per device. The v1.1.1 index-based state is migrated only 
 The serialized encrypted payload is limited to 600,000 UTF-8 bytes (roughly 600 KB), to stay within GitHub Contents API response constraints. The design is single-author; publishing replaces the full library, not a multi-author merge. A forgotten passphrase is not recoverable by the app, and key rotation is not built into this release. A deliberately deleted/recreated encrypted file requires forgetting and reconnecting on the phone; never delete the file without a verified local backup. Do not commit a plaintext exported JSON or legacy deck containing private study material.
 
 Run `node --test editor/tests/model.test.cjs editor/tests/math.test.cjs editor/tests/sync.test.cjs`. The publisher unit tests mock GitHub, not a live deployment. Before release, exercise the actual desktop editor, GitHub token permissions/Pages propagation and iPhone online/offline sync with disposable test cards. See editor/README.md.
+
+## v1.2.1 — Permanent desktop editor and cloud restore
+
+**Everyday authoring address: http://localhost:8083/editor/**. Use the same browser/profile and exact hostname and port. The hosted GitHub Pages editor remains a separate browser draft; it cannot publish or accept cloud credentials. Export JSON from any older editor before switching.
+
+### First use after release
+
+1. If the previous editor (including the temporary v1.2 worktree) is running on port 8083, export a JSON backup and stop that server with Control+C. Never delete the previous draft or worktree before backing up. Drafts belong to the browser origin, not the Git checkout.
+2. In the main local checkout, check `git status`. If clean, use `git switch main` and `git pull --ff-only` after the release PR merges. If not clean, preserve your work rather than resetting it.
+3. On macOS, double-click **Launch Learning Deck.command** in the checkout. Alternatively, run `python3 scripts/launch_editor.py` from the repository. Requires Python 3. The launcher binds only 127.0.0.1:8083, serves only editor assets, opens the browser, and stops when you press Control+C. If the port is busy, stop the old server yourself; the launcher never kills it.
+4. Click **Retrieve cloud library**, enter the existing library passphrase (no GitHub token required), and confirm replacing the local draft only after exporting any unpublished changes you want to keep. The editor reads the latest committed encrypted file through the GitHub Contents API, independently of Pages propagation.
+5. Add/edit/delete cards; then Publish changes using the existing token and passphrase. Open the iPhone app after Pages deployment.
+
+### Revision safety
+
+The editor stores the last verified cloud SHA and encrypted revision together with the browser draft. The revision panel displays the verified local base and whether it has unpublished changes. Check cloud compares the current Git blob SHA without a passphrase. If the cloud differs, its revision number is not known until decryption; click Retrieve cloud library to view it. A failed check is not evidence of being up to date.
+
+A publish always checks the current remote SHA again, decrypts and validates the latest content, and sends the matching SHA with the GitHub write. A stale base or changed unverified draft is blocked; a verified identical library can adopt the current revision without a write. A known base cannot recreate a missing cloud file. First publication is allowed only when the remote is absent and no base is known. Conflicts or uncertain outcomes require checking the cloud before retrying. Local storage changes from another tab block publication until reloaded. No automatic conflict merge or force-publish button is provided.
+
+To recover unpublished changes, export them first, restore the newest cloud revision, and manually reconcile. Importing JSON into a verified draft is an explicit full replacement of the local library based on that revision; the confirmation warns that publishing it would replace the full cloud library. Compare carefully before using this option. If the cloud changes again, publishing remains blocked. JSON exports contain only the content schema, not revision metadata or credentials.
+
+The app does not persist the token or passphrase. The editor draft remains plaintext in the local browser, as in prior releases; use a trusted computer. There are no changes to the iPhone review code, published encrypted file, or worker cache in v1.2.1.
+
+### Acceptance
+
+Run `node --test editor/tests/model.test.cjs editor/tests/math.test.cjs editor/tests/sync.test.cjs editor/tests/math-rendering.test.cjs` and the existing Python browser regression suites. Test the launcher, retrieve a real cloud library with your passphrase, cancel a replacement, verify the draft remains intact after an incorrect passphrase, edit and publish a test card, and verify the revision updates and the iPhone receives the new content. Test conflicting/stale drafts with mocked API tests or disposable data, not by overwriting your real library. Do not share credentials in chat.
